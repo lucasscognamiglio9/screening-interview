@@ -25,4 +25,6 @@ export type EstadoDelChat = {
 export type AccionesDelChat = {
   enviar: (texto: string) => void
   reintentar: () => void
+  /** Adds turns that happened elsewhere (the call) so the chat continues after them. */
+  agregar: (mensajes: UIMessage[]) => void
 }

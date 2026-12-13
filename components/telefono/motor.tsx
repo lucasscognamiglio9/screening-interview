@@ -21,9 +21,10 @@ export function Motor({
   onListo: (acciones: AccionesDelChat) => void
 }) {
   // The default transport posts to /api/chat.
-  const { messages, status, error, sendMessage, regenerate } = useChat({
-    messages: [MENSAJE_DE_APERTURA],
-  })
+  const { messages, status, error, sendMessage, regenerate, setMessages } =
+    useChat({
+      messages: [MENSAJE_DE_APERTURA],
+    })
 
   // Order matters: ChatDelCelular skips this first report while a message waits for onListo.
   useEffect(
@@ -35,8 +36,9 @@ export function Motor({
       onListo({
         enviar: (text) => void sendMessage({ text }),
         reintentar: () => void regenerate(),
+        agregar: (nuevos) => setMessages((previos) => [...previos, ...nuevos]),
       }),
-    [sendMessage, regenerate, onListo]
+    [sendMessage, regenerate, setMessages, onListo]
   )
 
   return null

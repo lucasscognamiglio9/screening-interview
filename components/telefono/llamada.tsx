@@ -2,20 +2,14 @@
 
 import { gateway } from "@ai-sdk/gateway"
 import { experimental_useRealtime as useRealtime } from "@ai-sdk/react"
-import {
-  ChatCircle,
-  MicrophoneSlash,
-  Phone,
-  PhoneDisconnect,
-} from "@phosphor-icons/react"
-import { cn } from "@/lib/cn"
+import type { UIMessage } from "ai"
 import dynamic from "next/dynamic"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
 import type { PersonaState } from "@/components/ai-elements/persona"
 import { useDemo } from "@/components/demo/contexto"
-import { BotonDeVidrio, Tarjeta } from "@/components/vidrio"
-import { instrucciones } from "@/entrevista/entrevista"
+import { instrucciones, type Turno } from "@/entrevista/entrevista"
+import { cn } from "@/lib/cn"
 import { minutosYSegundos } from "@/lib/formato"
 import { textoDe } from "@/lib/mensajes"
 
@@ -28,36 +22,49 @@ const ETIQUETAS: Record<Fase, string> = {
   hablando: "Speaking",
 }
 
+const PERSONA: Record<Fase, PersonaState> = {
+  conectando: "thinking",
+  escuchando: "listening",
+  pensando: "thinking",
+  hablando: "speaking",
+}
+
 const MUESTRAS_POR_SEGUNDO = 24_000
+const NO_CONECTA = "Call failed. Try again in a moment."
 
-type Llamada = ReturnType<typeof useLlamada>
+/** How a call ended: what was said, and the line the thread shows where it happened. */
+export type FinDeLlamada = { mensajes: UIMessage[]; aviso: string }
 
-function useLlamada({ onTerminar }: { onTerminar: () => void }) {
+export type Llamada = ReturnType<typeof useLlamada>
+
+function useLlamada({
+  previo,
+  onFin,
+}: {
+  previo: Turno[]
+  onFin: (fin: FinDeLlamada) => void
+}) {
   const { modeloVoz, voz } = useDemo()
   const [fase, setFase] = useState<Fase>("conectando")
   const [silenciado, setSilenciado] = useState(false)
   const [inicio, setInicio] = useState<number>()
-  const [falla, setFalla] = useState<string>()
   const microfono = useRef<MediaStream | null>(null)
   // connect() reports a failed setup through onError and resolves anyway.
-  const conError = useRef(false)
-
-  const enLlamada = inicio !== undefined
+  const falla = useRef<string>(null)
+  const terminada = useRef(false)
 
   const modelo = useMemo(
     () => gateway.experimental_realtime(modeloVoz),
     [modeloVoz]
   )
-  const sessionConfig = useMemo(
-    () => ({
-      instructions: instrucciones("voz"),
-      voice: voz,
-      turnDetection: { type: "server-vad" as const },
-      inputAudioTranscription: {},
-      outputAudioTranscription: {},
-    }),
-    [voz]
-  )
+  // The call picks up the interview where the chat left it.
+  const [sessionConfig] = useState(() => ({
+    instructions: instrucciones("voz", previo),
+    voice: voz,
+    turnDetection: { type: "server-vad" as const },
+    inputAudioTranscription: {},
+    outputAudioTranscription: {},
+  }))
 
   const rt = useRealtime({
     model: modelo,
@@ -71,31 +78,41 @@ function useLlamada({ onTerminar }: { onTerminar: () => void }) {
       else if (evento.type === "response-done") setFase("escuchando")
     },
     onError: (error) => {
-      conError.current = true
       console.error(error)
-      setFalla(
-        rt.status === "connected"
-          ? "The call dropped."
-          : "Couldn't reach the interviewer."
-      )
+      falla.current =
+        rt.status === "connected" ? "The call dropped." : NO_CONECTA
     },
   })
 
   const conectado = rt.status === "connected"
-  const fallo = rt.status === "error" && enLlamada
-  useEffect(() => {
-    if (fallo) cortar({ volver: false })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fallo])
+  const mensajes = rt.messages.filter((m) => textoDe(m))
 
-  const mensajes = rt.messages
+  function terminar(aviso: string) {
+    if (terminada.current) return
+    terminada.current = true
+    rt.stopAudioCapture()
+    rt.stopPlayback()
+    void rt.close()
+    microfono.current?.getTracks().forEach((t) => t.stop())
+    microfono.current = null
+    onFin({ mensajes, aviso })
+  }
+
+  function colgar() {
+    terminar(
+      inicio === undefined || !conectado
+        ? "Call cancelled"
+        : `Call · ${minutosYSegundos(Date.now() - inicio)}`
+    )
+  }
+
+  const caida = rt.status === "error"
+  useEffect(() => {
+    if (caida) terminar(falla.current ?? NO_CONECTA)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caida])
 
   async function iniciar() {
-    if (enLlamada) return
-    setFalla(undefined)
-    conError.current = false
-    setFase("conectando")
-    setInicio(Date.now())
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -104,34 +121,31 @@ function useLlamada({ onTerminar }: { onTerminar: () => void }) {
           autoGainControl: true,
         },
       })
+      if (terminada.current) return stream.getTracks().forEach((t) => t.stop())
       microfono.current = stream
       await rt.connect()
-      if (conError.current) return
+      if (falla.current) return terminar(falla.current)
       rt.startAudioCapture(stream)
-      // The interviewer speaks first: greeting and question 1.
       rt.requestResponse()
+      setInicio(Date.now())
       setFase("pensando")
     } catch (e) {
       console.error(e)
-      setFalla(
+      terminar(
         e instanceof DOMException && e.name === "NotAllowedError"
-          ? "Allow microphone access to start the call."
-          : "Couldn't reach the interviewer."
+          ? "Allow microphone access to call."
+          : NO_CONECTA
       )
-      cortar({ volver: false })
     }
   }
 
-  function cortar({ volver = true }: { volver?: boolean } = {}) {
-    rt.stopAudioCapture()
-    rt.stopPlayback()
-    void rt.close()
-    microfono.current?.getTracks().forEach((t) => t.stop())
-    microfono.current = null
-    setSilenciado(false)
-    setInicio(undefined)
-    if (volver) onTerminar()
-  }
+  const marco = useRef(false)
+  useEffect(() => {
+    if (marco.current) return
+    marco.current = true
+    void iniciar()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   function silenciar(silencio: boolean) {
     const pista = microfono.current?.getAudioTracks()[0]
@@ -147,20 +161,37 @@ function useLlamada({ onTerminar }: { onTerminar: () => void }) {
       : fase
 
   return {
-    enLlamada,
-    conectado,
     inicio,
-    falla,
     silenciado,
     momento,
     mensajes,
-    iniciar,
-    cortar,
+    estado: (silenciado ? "asleep" : PERSONA[momento]) as PersonaState,
+    etiqueta: silenciado ? "Muted" : ETIQUETAS[momento],
+    // Typing during the call goes into the same conversation, and the interviewer answers out loud.
+    escribir: (texto: string) => conectado && rt.sendTextMessage(texto),
+    colgar,
     silenciar,
   }
 }
 
-function Duracion({ inicio }: { inicio: number }) {
+/**
+ * One call. It dials on mount and hangs up through `colgar`; the screen around it comes
+ * from `children`, so the chat stays on screen while the call runs.
+ * The chat imports this module on the first call, so the realtime SDK stays out of the page load.
+ */
+export function SesionDeVoz({
+  previo,
+  onFin,
+  children,
+}: {
+  previo: Turno[]
+  onFin: (fin: FinDeLlamada) => void
+  children: (llamada: Llamada) => ReactNode
+}) {
+  return children(useLlamada({ previo, onFin }))
+}
+
+export function Duracion({ inicio }: { inicio: number }) {
   const [ahora, setAhora] = useState(inicio)
   useEffect(() => {
     const id = setInterval(() => setAhora(Date.now()), 500)
@@ -173,212 +204,68 @@ function Duracion({ inicio }: { inicio: number }) {
   )
 }
 
-// The orb (Rive, ~400 KB) loads only when the call opens.
+// The orb (Rive, ~400 KB) loads with the call.
 const Persona = dynamic(
   () => import("@/components/ai-elements/persona").then((m) => m.Persona),
   {
     ssr: false,
-    loading: () => <span className="size-56 rounded-full bg-subtle" />,
+    loading: () => <span className="size-44 rounded-full bg-subtle" />,
   }
 )
 
-const PERSONA: Record<Fase, PersonaState> = {
-  conectando: "thinking",
-  escuchando: "listening",
-  pensando: "thinking",
-  hablando: "speaking",
-}
-
-/** A call button with its name below, as in the iPhone Phone app. */
-function Control({
-  texto,
-  children,
-}: {
-  texto: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex flex-col items-center gap-1.5">
-      {children}
-      <span aria-hidden="true" className="text-xs text-ink-2">
-        {texto}
-      </span>
-    </div>
-  )
-}
-
-function PantallaLlamada({
-  llamada,
-  onChat,
-  onLlamar,
-}: {
-  llamada: Llamada
-  onChat: () => void
-  onLlamar: () => void
-}) {
-  const { voz } = useDemo()
-  const [desde] = useState(() => Date.now())
-  const {
-    enLlamada,
-    inicio,
-    falla,
-    silenciado,
-    momento,
-    mensajes,
-    cortar,
-    silenciar,
-  } = llamada
-
-  const ultimo = mensajes.findLast((m) => textoDe(m))
-  const estado: PersonaState = !enLlamada
-    ? "idle"
-    : silenciado
-      ? "asleep"
-      : PERSONA[momento]
-
-  return (
-    <div className="relative flex h-full flex-col overflow-hidden bg-bg">
-      <header className="flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))] lg:pt-14">
-        <Tarjeta className="flex h-8 items-center gap-2 rounded-full px-3 text-xs font-medium">
-          <span
-            aria-hidden="true"
-            className={cn(
-              "size-1.5 rounded-full",
-              enLlamada ? "bg-green motion-safe:animate-pulse" : "bg-red"
-            )}
-          />
-          {enLlamada && inicio ? <Duracion inicio={inicio} /> : "Call ended"}
-        </Tarjeta>
-        <Tarjeta className="flex h-8 items-center rounded-full px-3 text-xs capitalize">
-          <span className="text-ink-2">Voice {voz}</span>
-        </Tarjeta>
-      </header>
-
-      <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6">
-        <Persona state={estado} variant="obsidian" className="size-56" />
-        <div className="flex min-h-28 flex-col items-center gap-2 text-center">
-          <p role="status" className="text-sm font-medium text-ink-2">
-            {falla ?? (enLlamada ? ETIQUETAS[momento] : "")}
-          </p>
-          <p
-            aria-live="polite"
-            key={ultimo?.id ?? desde}
-            className="line-clamp-3 max-w-72 text-destacado leading-snug text-pretty motion-safe:animate-[aparecer_300ms_ease-out]"
-          >
-            {ultimo
-              ? textoDe(ultimo)
-              : enLlamada
-                ? "Speak whenever you're ready."
-                : ""}
-          </p>
-        </div>
-      </div>
-
-      <div
-        role="group"
-        aria-label={enLlamada ? "Call controls" : "After the call"}
-        className="flex justify-center gap-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:pb-8"
-      >
-        {enLlamada ? (
-          <>
-            <Control texto="Mute">
-              <BotonDeVidrio
-                size="xl"
-                material="tinted"
-                aria-label="Mute"
-                aria-pressed={silenciado}
-                onClick={() => silenciar(!silenciado)}
-                className={cn(
-                  "w-16 !px-0",
-                  silenciado ? "bg-ink text-bg" : "bg-subtle text-ink"
-                )}
-              >
-                <MicrophoneSlash weight="fill" className="!size-7" />
-              </BotonDeVidrio>
-            </Control>
-            <Control texto="Chat">
-              <BotonDeVidrio
-                size="xl"
-                material="tinted"
-                aria-label="Show chat"
-                onClick={onChat}
-                className="w-16 bg-subtle !px-0 text-ink"
-              >
-                <ChatCircle weight="fill" className="!size-7" />
-              </BotonDeVidrio>
-            </Control>
-            <Control texto="End">
-              <BotonDeVidrio
-                size="xl"
-                material="tinted"
-                aria-label="End call"
-                onClick={() => cortar()}
-                className="w-16 bg-colgar !px-0 text-white"
-              >
-                <PhoneDisconnect weight="fill" className="!size-8" />
-              </BotonDeVidrio>
-            </Control>
-          </>
-        ) : (
-          <>
-            <Control texto="Chat">
-              <BotonDeVidrio
-                size="xl"
-                material="tinted"
-                aria-label="Back to chat"
-                onClick={onChat}
-                className="w-16 bg-subtle !px-0 text-ink"
-              >
-                <ChatCircle weight="fill" className="!size-7" />
-              </BotonDeVidrio>
-            </Control>
-            <Control texto="Call">
-              <BotonDeVidrio
-                size="xl"
-                material="tinted"
-                aria-label="Call again"
-                onClick={onLlamar}
-                className="w-16 bg-llamar !px-0 text-white"
-              >
-                <Phone weight="fill" className="!size-7" />
-              </BotonDeVidrio>
-            </Control>
-          </>
-        )}
-      </div>
-    </div>
-  )
-}
-
 /**
- * One call: it dials on mount and keeps the session while the chat is in front.
- * Telefono loads this module on the first call, so the realtime SDK stays out of the page load.
+ * Live captions: the newest turn at the bottom, older ones pushed up until they fade out.
+ * Each new turn opens its own height, so the ones above slide up instead of jumping.
  */
-export function Llamada({
-  onChat,
-  onLlamar,
-  onTerminar,
-  onEnLlamada,
-}: {
-  onChat: () => void
-  onLlamar: () => void
-  onTerminar: () => void
-  onEnLlamada: (enLlamada: boolean) => void
-}) {
-  const llamada = useLlamada({ onTerminar })
-  const marco = useRef(false)
-  useEffect(() => {
-    if (marco.current) return
-    marco.current = true
-    void llamada.iniciar()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  useEffect(
-    () => onEnLlamada(llamada.enLlamada),
-    [llamada.enLlamada, onEnLlamada]
-  )
-
+function Subtitulos({ mensajes }: { mensajes: UIMessage[] }) {
   return (
-    <PantallaLlamada llamada={llamada} onChat={onChat} onLlamar={onLlamar} />
+    <ol
+      aria-live="polite"
+      aria-label="Call transcript"
+      className="flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_55%)] px-4 pb-4"
+    >
+      {mensajes.map((m, i) => {
+        const propio = m.role === "user"
+        const reciente = i >= mensajes.length - 2
+        return (
+          <li
+            key={m.id}
+            className="grid grid-rows-[1fr] motion-safe:animate-[abrir_450ms_cubic-bezier(.2,.8,.2,1)]"
+          >
+            <p
+              className={cn(
+                "min-h-0 overflow-hidden leading-snug text-pretty transition-opacity duration-500",
+                propio
+                  ? "text-cuerpo text-ink-2"
+                  : "text-destacado font-medium",
+                !reciente && "opacity-50"
+              )}
+            >
+              {propio && <span className="sr-only">You: </span>}
+              {textoDe(m)}
+            </p>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** The call in the body of the chat: the orb, what it is doing, and the captions below. */
+export function VistaDeLlamada({ llamada }: { llamada: Llamada }) {
+  return (
+    <div className="flex h-full flex-col motion-safe:animate-[aparecer_300ms_ease-out]">
+      <div className="flex flex-col items-center gap-3 pt-6 pb-2">
+        <Persona
+          state={llamada.estado}
+          variant="obsidian"
+          className="size-44"
+        />
+        <p role="status" className="text-ui font-medium text-ink-2">
+          {llamada.etiqueta}
+        </p>
+      </div>
+      <Subtitulos mensajes={llamada.mensajes} />
+    </div>
   )
 }

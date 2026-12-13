@@ -1,23 +1,8 @@
 "use client"
 
-import dynamic from "next/dynamic"
 import { useEffect, useState } from "react"
 
-import { cn } from "@/lib/cn"
-
 import { ChatDelCelular } from "./chat"
-
-const Llamada = dynamic(() => import("./llamada").then((m) => m.Llamada), {
-  ssr: false,
-  loading: () => (
-    <p
-      role="status"
-      className="flex h-full items-center justify-center text-sm font-medium text-ink-2"
-    >
-      Connecting…
-    </p>
-  ),
-})
 
 function BarraDeEstado() {
   const [hora, setHora] = useState<string>()
@@ -43,19 +28,6 @@ function BarraDeEstado() {
 }
 
 export function Telefono() {
-  const [modo, setModo] = useState<"chat" | "llamada">("chat")
-  // The chat fades in when coming back from the call; on load it is already there.
-  const [volvio, setVolvio] = useState(false)
-  // Each call is a new mount (key), so it dials once with a fresh session.
-  const [llamadas, setLlamadas] = useState(0)
-  const [enLlamada, setEnLlamada] = useState(false)
-
-  function llamar() {
-    setModo("llamada")
-    setVolvio(true)
-    setLlamadas((n) => n + 1)
-  }
-
   return (
     <div
       data-region="telefono"
@@ -63,33 +35,7 @@ export function Telefono() {
     >
       <div className="relative h-full w-full overflow-hidden bg-bg lg:rounded-pantalla">
         <BarraDeEstado />
-        <div
-          hidden={modo !== "chat"}
-          className={cn(
-            "h-full",
-            volvio && "motion-safe:animate-[aparecer_250ms_ease-out]"
-          )}
-        >
-          <ChatDelCelular
-            enLlamada={enLlamada}
-            onLlamar={llamar}
-            onVolverALlamada={() => setModo("llamada")}
-          />
-        </div>
-        {llamadas > 0 && (
-          <div
-            hidden={modo !== "llamada"}
-            className="h-full motion-safe:animate-[aparecer_250ms_ease-out]"
-          >
-            <Llamada
-              key={llamadas}
-              onChat={() => setModo("chat")}
-              onLlamar={llamar}
-              onTerminar={() => setModo("chat")}
-              onEnLlamada={setEnLlamada}
-            />
-          </div>
-        )}
+        <ChatDelCelular />
       </div>
     </div>
   )

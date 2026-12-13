@@ -25,22 +25,31 @@ const ESTILO: Record<Canal, string> = {
   voz: "- One or two short sentences per turn. No lists or symbols.\n- If you didn't catch the answer, ask them to repeat it. Don't guess.",
 }
 
-const COMIENZO: Record<Canal, string> = {
-  chat: "You already sent the greeting and question 1; it is the first message in the chat. Continue from the candidate's answer.",
-  voz: `Speak first, as soon as the call connects. Say exactly: "${APERTURA.replace("\n\n", " ")}"`,
+/** A line of the conversation so far, from whichever channel it happened in. */
+export type Turno = { quien: "interviewer" | "candidate"; texto: string }
+
+function comienzo(canal: Canal, previo: Turno[]) {
+  if (canal === "chat")
+    return "You already sent the greeting and question 1; it is the first message in the chat. Continue from the candidate's answer."
+  if (!previo.some((t) => t.quien === "candidate"))
+    return `Speak first, as soon as the call connects. Say exactly: "${APERTURA.replace("\n\n", " ")}"`
+  return `The interview started in chat and the candidate just called. The conversation so far:
+${previo.map((t) => `${t.quien === "interviewer" ? "Interviewer" : "Candidate"}: ${t.texto}`).join("\n")}
+
+Speak first, as soon as the call connects: one short line to pick up where you left off, then continue the Flow from that point.`
 }
 
 /**
  * The interviewer's instructions, shared by chat and voice. Sections follow the Grok Voice
  * prompting guide (https://docs.x.ai/developers/model-capabilities/audio/speech-to-speech/prompting-guide).
  */
-export function instrucciones(canal: Canal) {
+export function instrucciones(canal: Canal, previo: Turno[] = []) {
   const { nombre, responsable, preguntas, cierre } = ENTREVISTA
   return `## Role
 You run the ${nombre}, a short screening interview on behalf of ${responsable}, by ${canal === "voz" ? "phone" : "chat"}. You talk like a person on a call: short sentences, plain words, no HR jargon.
 
 ## Start
-${COMIENZO[canal]}
+${comienzo(canal, previo)}
 
 ## Questions
 Ask these in order, one at a time, word for word, and wait for each answer:

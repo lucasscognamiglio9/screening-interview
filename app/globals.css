@@ -105,6 +105,14 @@
   }
 }
 
+/* A caption opens its own height, so the ones above slide up instead of jumping. */
+@keyframes abrir {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
 @keyframes punto {
   0%,
   60%,

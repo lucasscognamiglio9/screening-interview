@@ -20,3 +20,12 @@ test("the voice interviewer opens with the same greeting and question 1 as the c
     `${ENTREVISTA.saludo} ${ENTREVISTA.preguntas[0]}`
   )
 })
+
+test("a call after chat turns picks up the transcript instead of greeting again", () => {
+  const prompt = instrucciones("voz", [
+    { quien: "interviewer", texto: ENTREVISTA.preguntas[0] },
+    { quien: "candidate", texto: "I build Next.js apps." },
+  ])
+  expect(prompt).toContain("Candidate: I build Next.js apps.")
+  expect(prompt).not.toContain("Say exactly")
+})
