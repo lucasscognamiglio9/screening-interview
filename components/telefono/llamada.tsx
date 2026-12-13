@@ -9,7 +9,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { PersonaState } from "@/components/ai-elements/persona"
 import { useDemo } from "@/components/demo/contexto"
 import { instrucciones, type Turno } from "@/entrevista/entrevista"
-import { cn } from "@/lib/cn"
 import { minutosYSegundos } from "@/lib/formato"
 import { textoDe } from "@/lib/mensajes"
 
@@ -209,63 +208,18 @@ const Persona = dynamic(
   () => import("@/components/ai-elements/persona").then((m) => m.Persona),
   {
     ssr: false,
-    loading: () => <span className="size-44 rounded-full bg-subtle" />,
+    loading: () => <span className="size-28 rounded-full bg-subtle" />,
   }
 )
 
-/**
- * Live captions: the newest turn at the bottom, older ones pushed up until they fade out.
- * Each new turn opens its own height, so the ones above slide up instead of jumping.
- */
-function Subtitulos({ mensajes }: { mensajes: UIMessage[] }) {
+/** The orb over the thread while on a call, with what it is doing. */
+export function Orbe({ llamada }: { llamada: Llamada }) {
   return (
-    <ol
-      aria-live="polite"
-      aria-label="Call transcript"
-      className="flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_55%)] px-4 pb-4"
-    >
-      {mensajes.map((m, i) => {
-        const propio = m.role === "user"
-        const reciente = i >= mensajes.length - 2
-        return (
-          <li
-            key={m.id}
-            className="grid grid-rows-[1fr] motion-safe:animate-[abrir_450ms_cubic-bezier(.2,.8,.2,1)]"
-          >
-            <p
-              className={cn(
-                "min-h-0 overflow-hidden leading-snug text-pretty transition-opacity duration-500",
-                propio
-                  ? "text-cuerpo text-ink-2"
-                  : "text-destacado font-medium",
-                !reciente && "opacity-50"
-              )}
-            >
-              {propio && <span className="sr-only">You: </span>}
-              {textoDe(m)}
-            </p>
-          </li>
-        )
-      })}
-    </ol>
-  )
-}
-
-/** The call in the body of the chat: the orb, what it is doing, and the captions below. */
-export function VistaDeLlamada({ llamada }: { llamada: Llamada }) {
-  return (
-    <div className="flex h-full flex-col motion-safe:animate-[aparecer_300ms_ease-out]">
-      <div className="flex flex-col items-center gap-3 pt-6 pb-2">
-        <Persona
-          state={llamada.estado}
-          variant="obsidian"
-          className="size-44"
-        />
-        <p role="status" className="text-ui font-medium text-ink-2">
-          {llamada.etiqueta}
-        </p>
-      </div>
-      <Subtitulos mensajes={llamada.mensajes} />
+    <div className="flex shrink-0 flex-col items-center gap-2 pt-2 pb-3 motion-safe:animate-[aparecer_300ms_ease-out]">
+      <Persona state={llamada.estado} variant="obsidian" className="size-28" />
+      <p role="status" className="text-ui font-medium text-ink-2">
+        {llamada.etiqueta}
+      </p>
     </div>
   )
 }

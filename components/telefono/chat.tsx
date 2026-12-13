@@ -53,7 +53,16 @@ function Escribiendo() {
   )
 }
 
+// Ids whose entrance already played: the thread remounts when a call starts or ends, and
+// bubbles already on screen should not slide in again.
+const vistos = new Set<string>([MENSAJE_DE_APERTURA.id])
+
 function Burbuja({ mensaje }: { mensaje: UIMessage }) {
+  const [nueva] = useState(() => {
+    const primera = !vistos.has(mensaje.id)
+    vistos.add(mensaje.id)
+    return primera
+  })
   const texto = textoDe(mensaje)
   const propio = mensaje.role === "user"
   if (!texto) return null
@@ -61,9 +70,7 @@ function Burbuja({ mensaje }: { mensaje: UIMessage }) {
     <li
       className={cn(
         "flex",
-        // The opening message is already there on load; new ones slide in.
-        mensaje.id !== MENSAJE_DE_APERTURA.id &&
-          "motion-safe:animate-[subir_250ms_cubic-bezier(.2,.8,.2,1)]",
+        nueva && "motion-safe:animate-[subir_250ms_cubic-bezier(.2,.8,.2,1)]",
         propio ? "justify-end" : "justify-start"
       )}
     >
@@ -322,16 +329,16 @@ export function ChatDelCelular() {
     setEstado((e) => ({ ...e, messages: [...e.messages, ...mensajes] }))
   }
 
-  const hilo = (
-    <Desplazable
-      nombre="Conversation"
-      alFinal
-      className="h-full motion-safe:animate-[aparecer_300ms_ease-out]"
-    >
+  // One thread for chat and call: what the call says joins it live.
+  const hilo = (enVivo: UIMessage[] = []) => (
+    <Desplazable nombre="Conversation" alFinal>
       <ol aria-live="polite" className="flex flex-col gap-2 px-4 py-2">
         {messages.map((m, i) => (
           // By position: the queued bubble becomes the SDK's message without replaying its entrance.
           <Fila key={i} mensaje={m} avisos={avisos} posicion={i + 1} />
+        ))}
+        {enVivo.map((m) => (
+          <Burbuja key={m.id} mensaje={m} />
         ))}
         {escribiendo && <Escribiendo />}
         {error && (
@@ -376,7 +383,15 @@ export function ChatDelCelular() {
                 </>
               }
               accion={null}
-              cuerpo={<llamada.VistaDeLlamada llamada={enCurso} />}
+              cuerpo={
+                <div className="flex h-full flex-col">
+                  <llamada.Orbe llamada={enCurso} />
+                  {/* Older turns slide up under the orb and fade out. */}
+                  <div className="flex min-h-0 flex-1 flex-col [mask-image:linear-gradient(to_bottom,transparent,black_3rem)]">
+                    {hilo(enCurso.mensajes)}
+                  </div>
+                </div>
+              }
               pie={
                 <Compositor
                   {...propsDelCompositor}
@@ -407,7 +422,7 @@ export function ChatDelCelular() {
               <Phone weight="fill" />
             </BotonDeVidrio>
           }
-          cuerpo={hilo}
+          cuerpo={hilo()}
           pie={<Compositor {...propsDelCompositor} enviar={enviar} />}
         />
       )}
