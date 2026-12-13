@@ -8,14 +8,21 @@ import { Demo } from "./demo"
 
 const agente = createAgent()
 
-test("the interview opens with the greeting and question 1", () => {
+test("the interviewer types first, then sends one of the greetings", async () => {
   render(<Demo modeloVoz="spacexai/grok-voice-3.0" voz="carina" />)
   expect(
     screen.getByRole("heading", { level: 1, name: ENTREVISTA.nombre })
   ).toBeTruthy()
-  expect(
-    screen.getByText(ENTREVISTA.preguntas[0], { exact: false })
-  ).toBeTruthy()
+  expect(screen.getByLabelText("Typing")).toBeTruthy()
+  expect(screen.queryByText(ENTREVISTA.preguntas[0])).toBeNull()
+
+  const saludo = await screen.findByText(
+    (texto) => (ENTREVISTA.saludos as readonly string[]).includes(texto),
+    undefined,
+    { timeout: 3000 }
+  )
+  expect(saludo).toBeTruthy()
+  expect(screen.queryByLabelText("Typing")).toBeNull()
 })
 
 test("an agent finds and uses the phone controls", async () => {

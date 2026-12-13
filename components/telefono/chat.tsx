@@ -10,7 +10,7 @@ import {
 import { Button } from "@ui-sdk/react/button"
 import { Input } from "@ui-sdk/react/input"
 import dynamic from "next/dynamic"
-import { useCallback, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { Desplazable } from "@/components/desplazable"
 import { Marca } from "@/components/marca"
@@ -18,7 +18,7 @@ import { BotonDeVidrio, Tarjeta } from "@/components/vidrio"
 import { ENTREVISTA, type Turno } from "@/entrevista/entrevista"
 import { cn } from "@/lib/cn"
 import {
-  MENSAJE_DE_APERTURA,
+  saludoNuevo,
   textoDe,
   type AccionesDelChat,
   type EstadoDelChat,
@@ -32,6 +32,8 @@ const Motor = dynamic(() => import("./motor").then((m) => m.Motor), {
 
 type ModuloDeLlamada = typeof import("./llamada")
 const cargarLlamada = () => import("./llamada")
+
+const ESPERA_DEL_SALUDO = 1_400
 
 /** A line in the thread that marks where a call happened, as in Messages. */
 type Aviso = { despuesDe: number; texto: string }
@@ -55,7 +57,7 @@ function Escribiendo() {
 
 // Ids whose entrance already played: the thread remounts when a call starts or ends, and
 // bubbles already on screen should not slide in again.
-const vistos = new Set<string>([MENSAJE_DE_APERTURA.id])
+const vistos = new Set<string>()
 
 function Burbuja({ mensaje }: { mensaje: UIMessage }) {
   const [nueva] = useState(() => {
@@ -257,7 +259,7 @@ const aTurnos = (mensajes: UIMessage[]): Turno[] =>
 
 export function ChatDelCelular() {
   const [{ messages, status, error }, setEstado] = useState<EstadoDelChat>({
-    messages: [MENSAJE_DE_APERTURA],
+    messages: [],
     status: "ready",
   })
   const [conMotor, setConMotor] = useState(false)
@@ -282,16 +284,36 @@ export function ChatDelCelular() {
   // The call module, while a call is on.
   const [llamada, setLlamada] = useState<ModuloDeLlamada>()
   const [marcando, setMarcando] = useState(false)
+  // The greeting arrives like any reply, after a moment of typing, so the candidate sees the
+  // interviewer start the conversation. Picked here and not in render to keep SSR stable.
+  const [saludando, setSaludando] = useState(true)
+  const saludo = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const dejarDeSaludar = () => {
+    clearTimeout(saludo.current)
+    setSaludando(false)
+  }
+  useEffect(() => {
+    saludo.current = setTimeout(() => {
+      setSaludando(false)
+      const mensaje = saludoNuevo()
+      if (acciones.current) return acciones.current.agregar([mensaje])
+      cola.current.turnos.push(mensaje)
+      setEstado((e) => ({ ...e, messages: [...e.messages, mensaje] }))
+    }, ESPERA_DEL_SALUDO)
+    return () => clearTimeout(saludo.current)
+  }, [])
 
   const ocupado = status === "submitted" || status === "streaming"
   const ultimo = messages.at(-1)
   const escribiendo =
+    saludando ||
     status === "submitted" ||
     (status === "streaming" && ultimo?.role === "assistant" && !textoDe(ultimo))
 
   function enviar(texto: string) {
     const limpio = texto.trim()
     if (!limpio || ocupado) return
+    dejarDeSaludar()
     setBorrador("")
     if (acciones.current) return acciones.current.enviar(limpio)
     cola.current.texto = limpio
@@ -311,6 +333,7 @@ export function ChatDelCelular() {
 
   async function llamar() {
     if (marcando || llamada) return
+    dejarDeSaludar()
     setMarcando(true)
     // The chat SDK loads too, so the call's transcript can join the thread when it ends.
     setConMotor(true)

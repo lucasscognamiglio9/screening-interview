@@ -3,11 +3,7 @@
 import { useChat } from "@ai-sdk/react"
 import { useEffect } from "react"
 
-import {
-  MENSAJE_DE_APERTURA,
-  type AccionesDelChat,
-  type EstadoDelChat,
-} from "@/lib/mensajes"
+import type { AccionesDelChat, EstadoDelChat } from "@/lib/mensajes"
 
 /**
  * The chat SDK, with no UI of its own. ChatDelCelular loads it when the field gets focus
@@ -22,9 +18,7 @@ export function Motor({
 }) {
   // The default transport posts to /api/chat.
   const { messages, status, error, sendMessage, regenerate, setMessages } =
-    useChat({
-      messages: [MENSAJE_DE_APERTURA],
-    })
+    useChat()
 
   // Order matters: ChatDelCelular skips this first report while a message waits for onListo.
   useEffect(

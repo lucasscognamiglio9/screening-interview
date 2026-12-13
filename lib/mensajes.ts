@@ -1,6 +1,6 @@
 import type { ChatStatus, UIMessage } from "ai"
 
-import { APERTURA } from "@/entrevista/entrevista"
+import { elegirSaludo } from "@/entrevista/entrevista"
 
 export const textoDe = (m: UIMessage) =>
   m.parts
@@ -8,12 +8,12 @@ export const textoDe = (m: UIMessage) =>
     .join("")
     .trim()
 
-/** The interviewer's first message, shown before the chat SDK loads. */
-export const MENSAJE_DE_APERTURA: UIMessage = {
-  id: "apertura",
+/** The interviewer's first message, a different greeting on each visit. */
+export const saludoNuevo = (): UIMessage => ({
+  id: "saludo",
   role: "assistant",
-  parts: [{ type: "text", text: APERTURA }],
-}
+  parts: [{ type: "text", text: elegirSaludo() }],
+})
 
 /** What the conversation shows, whether the chat SDK has loaded or not. */
 export type EstadoDelChat = {
