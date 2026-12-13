@@ -95,7 +95,7 @@ export function Tarjeta({
   const css = (
     <div
       className={cn(
-        "border border-white/60 bg-bg/70 shadow-lg backdrop-blur-sm dark:border-white/15",
+        "border border-white/60 bg-vidrio/70 shadow-lg backdrop-blur-sm dark:border-white/10",
         className
       )}
       {...props}
@@ -155,7 +155,7 @@ function BotonCss(props: Omit<GlassButtonProps, "asChild">) {
         "inline-flex shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap select-none disabled:opacity-40 aria-disabled:opacity-40 [&_svg]:shrink-0",
         TAMANOS[size],
         material === "clear" &&
-          "border border-black/10 bg-bg/60 shadow-sm backdrop-blur-md dark:border-white/15",
+          "border border-black/10 bg-vidrio/60 shadow-sm backdrop-blur-md dark:border-white/10",
         className
       )}
       {...rest}
