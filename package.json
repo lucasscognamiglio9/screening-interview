@@ -14,7 +14,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "format": "prettier --write \"**/*.{ts,tsx}\""
+    "format": "prettier --write \"**/*.{ts,tsx}\"",
+    "eval": "vitest run --config evals/vitest.config.mts"
   },
   "dependencies": {
     "@ai-sdk/gateway": "4.0.157",

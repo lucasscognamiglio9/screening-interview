@@ -1,7 +1,6 @@
 import { convertToModelMessages, streamText, type UIMessage } from "ai"
 
-import { instrucciones } from "@/entrevista/entrevista"
-import { modeloDeTexto } from "@/lib/modelos"
+import { ajustesDelChat } from "@/lib/agente"
 
 const MAX_MENSAJES = 40
 const MAX_CARACTERES = 2_000
@@ -20,11 +19,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid message" }, { status: 400 })
 
   const resultado = streamText({
-    model: modeloDeTexto(),
-    instructions: instrucciones("chat"),
+    ...ajustesDelChat(),
     messages: await convertToModelMessages(mensajes),
-    maxOutputTokens: 400,
-    reasoning: "minimal",
   })
 
   return resultado.toUIMessageStreamResponse()
