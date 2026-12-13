@@ -25,7 +25,7 @@ export const PAGINAS = {
       {
         titulo: "How it works",
         parrafos: [
-          "The page is a single phone screen. The interviewer opens the chat with a greeting and the first question, then asks the rest one at a time. Each answer gets one short reaction and, if it was vague, at most one follow-up question asking for a concrete example.",
+          "The page is a single phone screen. The interviewer opens the chat with a greeting, waits until the candidate is ready, then asks the questions one at a time. Each answer gets one short reaction and, if it was vague, at most one follow-up question asking for a concrete example.",
           "The phone button starts a voice call with the same interviewer and the same questions. It speaks first, so the candidate only has to listen and answer. Chat and call can be used on any phone or computer with a current browser; the call needs microphone access.",
           `The interviewer never grades or corrects an answer. After question ${ENTREVISTA.preguntas.length} it closes the interview and says ${ENTREVISTA.responsable} will be in touch.`,
         ],
@@ -75,7 +75,7 @@ export function llmsTxt() {
 
 > ${SITIO.descripcion}
 
-The page is a single phone screen. The interviewer opens the chat with a greeting and the first question, then asks the rest one at a time. The phone button starts a voice call with the same interviewer, which speaks first. When the last answer is in, it closes the interview and says ${ENTREVISTA.responsable} will be in touch.
+The page is a single phone screen. The interviewer opens the chat with a greeting, waits until the candidate is ready, then asks the questions one at a time. The phone button starts a voice call with the same interviewer, which speaks first. When the last answer is in, it closes the interview and says ${ENTREVISTA.responsable} will be in touch.
 
 ## When to use
 

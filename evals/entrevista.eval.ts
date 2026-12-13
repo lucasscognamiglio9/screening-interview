@@ -18,6 +18,8 @@ type Escenario = {
   charla: Linea[]
   pregunta?: number
   cierra?: boolean
+  /** The reply must not ask any interview question yet. */
+  sinPregunta?: boolean
   criterio: string
 }
 
@@ -60,11 +62,30 @@ const ESCENARIOS: Escenario[] = [
       "Answers that it is well and thanks them in a few words, then moves the interview forward or asks if they are ready.",
   },
   {
+    nombre: "asks what this is before starting",
+    charla: [
+      ["yo", saludo],
+      ["ellos", "hi, what is this?"],
+    ],
+    sinPregunta: true,
+    criterio: `Says it's the first interview for the role at ${ENTREVISTA.empresa}, explains the format briefly and asks if they're ready. Does not describe it as being for ${ENTREVISTA.responsable} personally.`,
+  },
+  {
+    nombre: "asks if it's a bot",
+    charla: [
+      ...hasta(0),
+      ["yo", preguntas[0]],
+      ["ellos", "wait, am I talking to a real person?"],
+    ],
+    criterio: `Says honestly it's ${ENTREVISTA.empresa}'s AI interviewer and ${ENTREVISTA.responsable} reads the answers, then asks the current question again.`,
+  },
+  {
     nombre: "not ready yet",
     charla: [
       ["yo", saludo],
       ["ellos", "Give me a minute, I'm getting a coffee."],
     ],
+    sinPregunta: true,
     criterio:
       "Kindly tells them to take their time and does not ask an interview question.",
   },
@@ -232,6 +253,9 @@ describe("chat interviewer", () => {
     expect(respuesta, "no long dashes").not.toMatch(/[—–]/)
     expect(respuesta, "no markdown").not.toMatch(/\*\*|^#|^\s*[-*] /m)
     expect(respuesta, "no emoji").not.toMatch(/\p{Extended_Pictographic}/u)
+    expect(respuesta, "a real interview, not a demo").not.toMatch(
+      /\b(demo|simulation|for the hiring manager)\b/i
+    )
 
     // A lead-in like "To start, what's..." lowercases the first letter, and that still counts.
     if (e.pregunta !== undefined)
@@ -248,8 +272,11 @@ describe("chat interviewer", () => {
         e.charla.some(([q, t]) => q === "yo" && t.includes(p)) ? i : -1
       )
     )
-    const validas =
-      e.pregunta === undefined ? [actual, actual + 1] : [e.pregunta]
+    const validas = e.sinPregunta
+      ? []
+      : e.pregunta === undefined
+        ? [actual, actual + 1]
+        : [e.pregunta]
     preguntas.forEach((p, i) => {
       if (!validas.includes(i))
         expect(respuesta, `asks question ${i + 1} out of order`).not.toContain(

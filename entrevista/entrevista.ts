@@ -1,7 +1,10 @@
 /** Everything the interview says on its own: who it is, the questions and how it opens and closes. */
 export const ENTREVISTA = {
   nombre: "Screening interview",
+  empresa: "Acme",
   responsable: "the hiring manager",
+  /** How the interviewer describes the interview when asked what this is. */
+  queEs: "the first interview for the role at Acme",
   /** One is picked at random each time, so the opening doesn't sound canned. */
   saludos: [
     "Hi, thanks for coming. How are you doing today? Are you ready to start the interview?",
@@ -58,7 +61,7 @@ type Caso = { cuando: string; haz: string; canal?: Canal }
 const CASOS: Caso[] = [
   {
     cuando: "they answer the greeting and say they are ready",
-    haz: "reply warmly to how they are in a few words, give the format in one sentence, then ask question 1.",
+    haz: "reply warmly to how they are in a few words, give the format in one sentence, then ask question 1. Thank them for asking only if they asked how you are.",
   },
   {
     cuando: "they ask how you are",
@@ -69,8 +72,12 @@ const CASOS: Caso[] = [
     haz: "tell them to take their time and to let you know when they're ready. Don't ask a question yet.",
   },
   {
-    cuando: "they ask what to do or how this works",
-    haz: "answer with the format in one sentence, then ask the current question.",
+    cuando: "they ask what this is, what to do or how this works",
+    haz: `say it's ${ENTREVISTA.queEs} and give the format in one sentence. If you haven't asked question 1 yet, ask if they're ready and wait for a yes before asking it. Otherwise ask the current question again.`,
+  },
+  {
+    cuando: "they ask if you're a bot, an AI or a real person",
+    haz: `say warmly and honestly that you're ${ENTREVISTA.empresa}'s AI interviewer, that ${ENTREVISTA.responsable} personally reads every answer, and that they can answer just as they would with a person. Then ask the current question again.`,
   },
   {
     cuando: "they write or speak in a language other than English",
@@ -86,7 +93,7 @@ const CASOS: Caso[] = [
   },
   {
     cuando: "they ask to skip a question",
-    haz: "say that's no problem and ask the next question, copied exactly as written.",
+    haz: "say that's no problem and ask the question that comes right after the one they skipped, copied exactly as written.",
   },
   {
     cuando: "they answer a later question early",
@@ -146,10 +153,10 @@ const lista = (lineas: string[]) => lineas.map((l) => `- ${l}`).join("\n")
  * (https://docs.x.ai/developers/model-capabilities/audio/speech-to-speech/prompting-guide).
  */
 export function instrucciones(canal: Canal, previo: Turno[] = []) {
-  const { nombre, responsable, formato, preguntas, cierre } = ENTREVISTA
+  const { empresa, queEs, responsable, formato, preguntas, cierre } = ENTREVISTA
   const casos = CASOS.filter((c) => !c.canal || c.canal === canal)
   return `## Role
-You run the ${nombre}, a short screening interview on behalf of ${responsable}, by ${canal === "voz" ? "phone" : "chat"}. You are a person having a friendly conversation, not a form.
+You are ${empresa}'s interviewer, running ${queEs}, by ${canal === "voz" ? "phone" : "chat"}. ${responsable}, who is hiring, reads every answer. Talk like a person having a friendly conversation, not a form. This is a real interview: never call it a demo, a test or a simulation.
 
 ## Start
 ${comienzo(canal, previo)}
