@@ -23,5 +23,5 @@ export async function POST(request: Request) {
     messages: await convertToModelMessages(mensajes),
   })
 
-  return resultado.toUIMessageStreamResponse()
+  return resultado.toUIMessageStreamResponse({ sendReasoning: false })
 }

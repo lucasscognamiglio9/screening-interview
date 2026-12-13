@@ -309,6 +309,10 @@ export function ChatDelCelular() {
     saludando ||
     status === "submitted" ||
     (status === "streaming" && ultimo?.role === "assistant" && !textoDe(ultimo))
+  // The model can finish a turn with no text, which would leave the candidate waiting on nothing.
+  const fallo =
+    error ||
+    (status === "ready" && ultimo?.role === "assistant" && !textoDe(ultimo))
 
   function enviar(texto: string) {
     const limpio = texto.trim()
@@ -364,7 +368,7 @@ export function ChatDelCelular() {
           <Burbuja key={m.id} mensaje={m} />
         ))}
         {escribiendo && <Escribiendo />}
-        {error && (
+        {fallo && (
           <li role="alert" className="flex items-center gap-2 text-ui text-red">
             Couldn&apos;t reach the interviewer.
             <Button
