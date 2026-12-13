@@ -208,15 +208,15 @@ const Persona = dynamic(
   () => import("@/components/ai-elements/persona").then((m) => m.Persona),
   {
     ssr: false,
-    loading: () => <span className="size-28 rounded-full bg-subtle" />,
+    loading: () => <span className="size-44 rounded-full bg-subtle" />,
   }
 )
 
 /** The orb over the thread while on a call, with what it is doing. */
 export function Orbe({ llamada }: { llamada: Llamada }) {
   return (
-    <div className="flex shrink-0 flex-col items-center gap-2 pt-2 pb-3 motion-safe:animate-[aparecer_300ms_ease-out]">
-      <Persona state={llamada.estado} variant="obsidian" className="size-28" />
+    <div className="flex shrink-0 flex-col items-center gap-3 pt-4 pb-4 motion-safe:animate-[aparecer_300ms_ease-out]">
+      <Persona state={llamada.estado} variant="obsidian" className="size-44" />
       <p role="status" className="text-ui font-medium text-ink-2">
         {llamada.etiqueta}
       </p>

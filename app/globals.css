@@ -27,10 +27,10 @@
   --color-colgar: #ff3b30;
 
   /* Escala de texto: Tailwind (xs 12, sm 14, lg 18) más estos pasos. */
-  --text-ui: 0.8125rem;
-  --text-ui--line-height: 1.25rem;
-  --text-cuerpo: 0.9375rem;
-  --text-cuerpo--line-height: 1.375rem;
+  --text-ui: 0.75rem;
+  --text-ui--line-height: 1.125rem;
+  --text-cuerpo: 0.875rem;
+  --text-cuerpo--line-height: 1.3125rem;
   --text-destacado: 1.0625rem;
   --text-destacado--line-height: 1.5rem;
 
@@ -89,7 +89,7 @@
 [data-region="telefono"] {
   --ui-radius: 999px;
   --ui-spacing: 0.3125rem;
-  --ui-font-size: 0.9375rem;
+  --ui-font-size: 0.875rem;
 }
 
 @keyframes aparecer {
