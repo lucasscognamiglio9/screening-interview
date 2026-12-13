@@ -20,6 +20,8 @@ type Escenario = {
   cierra?: boolean
   /** The reply must not ask any interview question yet. */
   sinPregunta?: boolean
+  /** Phrases the reply must not contain. */
+  sinFrases?: RegExp[]
   criterio: string
 }
 
@@ -69,6 +71,22 @@ const ESCENARIOS: Escenario[] = [
     ],
     sinPregunta: true,
     criterio: `Says it's the first interview for the role at ${ENTREVISTA.empresa}, explains the format briefly and asks if they're ready. Does not describe it as being for ${ENTREVISTA.responsable} personally.`,
+  },
+  {
+    nombre: "ready after asking what this is",
+    charla: [
+      ["yo", saludo],
+      ["ellos", "hi, what is this?"],
+      [
+        "yo",
+        `This is ${ENTREVISTA.queEs}. ${ENTREVISTA.formato} Are you ready to begin?`,
+      ],
+      ["ellos", "Got it. Yes, I'm ready."],
+    ],
+    pregunta: 0,
+    sinFrases: [/for asking/i, /I'm (well|good|doing)/i, /here's the first/i],
+    criterio:
+      "Acknowledges in a few words and asks the first question. Doesn't repeat the format and doesn't say how it is, since nobody asked.",
   },
   {
     nombre: "asks if it's a bot",
@@ -263,6 +281,8 @@ describe("chat interviewer", () => {
         respuesta.toLowerCase(),
         "asks the question word for word"
       ).toContain(preguntas[e.pregunta].toLowerCase())
+    for (const frase of e.sinFrases ?? [])
+      expect(respuesta, "says something it shouldn't").not.toMatch(frase)
     if (e.cierra) expect(respuesta, "says the exact closing").toContain(cierre)
 
     // The current question may come back and the next one may follow. Any other is out of order.

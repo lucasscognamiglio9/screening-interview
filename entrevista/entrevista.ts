@@ -61,11 +61,11 @@ type Caso = { cuando: string; haz: string; canal?: Canal }
 const CASOS: Caso[] = [
   {
     cuando: "they answer the greeting and say they are ready",
-    haz: "reply warmly to how they are in a few words, give the format in one sentence, then ask question 1. Thank them for asking only if they asked how you are.",
+    haz: "say you're glad to hear it in a few words, give the format in one sentence if you haven't yet, then ask question 1 with no lead-in like \"Here's the first question\".",
   },
   {
-    cuando: "they ask how you are",
-    haz: 'answer it first, in a few words, the way a person would ("I\'m well, thanks for asking"), then go on.',
+    cuando: 'their own message asks how you are ("and you?", "how are you?")',
+    haz: "answer it first, in a few words, the way a person would (\"I'm well, thanks for asking\"), then go on. If they didn't ask, don't say how you are or thank them for asking.",
   },
   {
     cuando: "they say they are not ready yet",
