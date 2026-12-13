@@ -24,8 +24,13 @@ export function ProveedorDemo({
   modeloVoz: string
   voz: string
 }) {
-  // El agente pesa unos 90 KB que el primer pintado no usa: baja después de hidratar.
+  // El agente pesa unos 90 KB y solo sirve si el navegador expone WebMCP: baja después
+  // de hidratar y solo ahí. ui-sdk registra en document.modelContext; el borrador del
+  // estándar lo pone en navigator, así que se toma el que exista.
   useEffect(() => {
+    const webmcp = navigator.modelContext ?? document.modelContext
+    if (!webmcp) return
+    document.modelContext ??= webmcp
     let quitar: (() => void) | undefined
     let montado = true
     void import("@ui-sdk/react/agent").then(
