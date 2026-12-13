@@ -1,19 +1,27 @@
 "use client"
 
-import { useChat } from "@ai-sdk/react"
 import type { UIMessage } from "ai"
 import { ArrowUp, Phone } from "@phosphor-icons/react"
 import { Button } from "@ui-sdk/react/button"
 import { Input } from "@ui-sdk/react/input"
 import { cn } from "@/lib/cn"
-import { useState } from "react"
+import dynamic from "next/dynamic"
+import { useCallback, useRef, useState } from "react"
 
-import { useDemo } from "@/components/demo/contexto"
 import { Desplazable } from "@/components/desplazable"
 import { BotonDeVidrio, Tarjeta } from "@/components/vidrio"
 import { Marca } from "@/components/marca"
 import { ENTREVISTA } from "@/entrevista/entrevista"
-import { textoDe } from "@/lib/mensajes"
+import {
+  MENSAJE_DE_APERTURA,
+  textoDe,
+  type AccionesDelChat,
+  type EstadoDelChat,
+} from "@/lib/mensajes"
+
+const Motor = dynamic(() => import("./motor").then((m) => m.Motor), {
+  ssr: false,
+})
 
 function Escribiendo() {
   return (
@@ -39,7 +47,10 @@ function Burbuja({ mensaje }: { mensaje: UIMessage }) {
   return (
     <li
       className={cn(
-        "flex motion-safe:animate-[subir_250ms_cubic-bezier(.2,.8,.2,1)]",
+        "flex",
+        // The opening message is already there on load; new ones slide in.
+        mensaje.id !== MENSAJE_DE_APERTURA.id &&
+          "motion-safe:animate-[subir_250ms_cubic-bezier(.2,.8,.2,1)]",
         propio ? "justify-end" : "justify-start"
       )}
     >
@@ -74,8 +85,24 @@ export function ChatDelCelular({
   onLlamar: () => void
   onVolverALlamada: () => void
 }) {
-  const { chat } = useDemo()
-  const { messages, sendMessage, status, error, regenerate } = useChat({ chat })
+  const [{ messages, status, error }, setEstado] = useState<EstadoDelChat>({
+    messages: [MENSAJE_DE_APERTURA],
+    status: "ready",
+  })
+  const [conMotor, setConMotor] = useState(false)
+  const acciones = useRef<AccionesDelChat>(null)
+  // A message sent before the SDK loads waits here and goes out when it is ready.
+  const pendiente = useRef<string>(null)
+  // Motor reports its state before it takes the queued message, so that first report would
+  // drop the bubble already on screen. While a message waits, reports are skipped.
+  const alEstado = useCallback((nuevo: EstadoDelChat) => {
+    if (!pendiente.current) setEstado(nuevo)
+  }, [])
+  const alListo = useCallback((listas: AccionesDelChat) => {
+    acciones.current = listas
+    if (pendiente.current) listas.enviar(pendiente.current)
+    pendiente.current = null
+  }, [])
   const [borrador, setBorrador] = useState("")
   const [escribiendoAca, setEscribiendoAca] = useState(false)
 
@@ -89,19 +116,34 @@ export function ChatDelCelular({
     const limpio = texto.trim()
     if (!limpio || ocupado) return
     setBorrador("")
-    void sendMessage({ text: limpio })
+    if (acciones.current) return acciones.current.enviar(limpio)
+    pendiente.current = limpio
+    setConMotor(true)
+    setEstado((e) => ({
+      status: "submitted",
+      messages: [
+        ...e.messages,
+        {
+          id: "pendiente",
+          role: "user",
+          parts: [{ type: "text", text: limpio }],
+        },
+      ],
+    }))
   }
 
   return (
     <div className="relative h-full">
+      {conMotor && <Motor onEstado={alEstado} onListo={alListo} />}
       <Desplazable nombre="Conversation" alFinal className="h-full">
         <ol
           aria-live="polite"
           className="flex flex-col gap-2 px-3 pt-20 pb-24 lg:pt-24"
         >
           <Contacto />
-          {messages.map((m) => (
-            <Burbuja key={m.id} mensaje={m} />
+          {messages.map((m, i) => (
+            // By position: the queued bubble becomes the SDK's message without replaying its entrance.
+            <Burbuja key={i} mensaje={m} />
           ))}
           {escribiendo && <Escribiendo />}
           {error && (
@@ -110,7 +152,10 @@ export function ChatDelCelular({
               className="flex items-center gap-2 px-1 text-ui text-red"
             >
               Couldn&apos;t reach the interviewer.
-              <Button onClick={() => void regenerate()} data-variant="ghost">
+              <Button
+                onClick={() => acciones.current?.reintentar()}
+                data-variant="ghost"
+              >
                 Try again
               </Button>
             </li>
@@ -155,7 +200,10 @@ export function ChatDelCelular({
             <Input
               value={borrador}
               onValueChange={setBorrador}
-              onFocus={() => setEscribiendoAca(true)}
+              onFocus={() => {
+                setEscribiendoAca(true)
+                setConMotor(true)
+              }}
               onBlur={() => setEscribiendoAca(false)}
               placeholder="Message"
               aria-label="Message"

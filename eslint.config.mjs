@@ -22,6 +22,7 @@ export default defineConfig([
   // Liquid Glass UI is copied in as-is and must not be edited: https://liquidglass.onemorethink.dev/docs/installation
   globalIgnores([
     "components/liquid-glass/**",
+    "lib/cn-tables.ts",
     ".next/**",
     "out/**",
     "build/**",

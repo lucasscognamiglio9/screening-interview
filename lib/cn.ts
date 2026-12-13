@@ -1,14 +1,9 @@
-import { createCn } from "cn/config"
+import { createCn } from "cn/engine"
+
+import tables from "./cn-tables"
 
 /**
- * `cn` con los tokens propios de app/globals.css, para que al combinar clases no confunda
- * `text-micro` con un color ni `rounded-burbuja` con otra cosa.
+ * `cn` sobre tablas que `withCn` (next.config.ts) compila en el build a partir de las clases
+ * del proyecto y los tokens de app/globals.css, como `text-cuerpo` o `rounded-burbuja`.
  */
-export const cn = createCn({
-  extend: {
-    classGroups: {
-      "font-size": [{ text: ["micro", "ui", "cuerpo", "destacado", "cifra"] }],
-      rounded: [{ rounded: ["burbuja", "telefono", "pantalla"] }],
-    },
-  },
-})
+export const cn = createCn(tables)

@@ -1,6 +1,6 @@
 "use client"
 
-import { cn } from "cn"
+import { cn } from "@/lib/cn"
 import type { RiveParameters } from "@rive-app/react-webgl2"
 import {
   useRive,

@@ -7,43 +7,79 @@
 // WebGL2: https://liquidglass.onemorethink.dev/docs/installation
 
 import { Button } from "@ui-sdk/react/button"
-import { useSyncExternalStore, type ComponentProps } from "react"
-
 import {
-  GlassButton,
-  GlassCard,
-  GlassLens,
-  type GlassButtonProps,
-  type GlassButtonSize,
-} from "@/components/liquid-glass"
+  lazy,
+  Suspense,
+  useSyncExternalStore,
+  type ComponentProps,
+} from "react"
+
+import type {
+  GlassButtonProps,
+  GlassButtonSize,
+} from "@/components/liquid-glass/glass-button"
+import type { GlassCard as GlassCardType } from "@/components/liquid-glass/glass-card"
 import { cn } from "@/lib/cn"
+
+// El motor pesa unos 220 KB de fuente: baja solo en equipos que lo van a dibujar, después de
+// pintar la superficie en CSS, que queda de respaldo mientras llega.
+const GlassCard = lazy(() =>
+  import("@/components/liquid-glass/glass-card").then((m) => ({
+    default: m.GlassCard,
+  }))
+)
+const GlassButton = lazy(() =>
+  import("@/components/liquid-glass/glass-button").then((m) => ({
+    default: m.GlassButton,
+  }))
+)
 
 /** Renderizadores de WebGL por software: SwiftShader, Mesa llvmpipe y softpipe, WARP de Windows. */
 const EN_SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i
 
-let hayGpu: boolean | undefined
-
 function detectar(): boolean {
-  if (hayGpu !== undefined) return hayGpu
   // failIfMajorPerformanceCaveat es la forma estándar de pedirlo; no todos los navegadores
   // marcan el software así, por eso también se mira el nombre del renderizador.
   const gl = document
     .createElement("canvas")
     .getContext("webgl2", { failIfMajorPerformanceCaveat: true })
-  if (!gl) return (hayGpu = false)
+  if (!gl) return false
   const info = gl.getExtension("WEBGL_debug_renderer_info")
   const renderizador = String(
     gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
   )
   gl.getExtension("WEBGL_lose_context")?.loseContext()
-  return (hayGpu = !EN_SOFTWARE.test(renderizador))
+  return !EN_SOFTWARE.test(renderizador)
 }
 
-const sinCambios = () => () => {}
+// Abrir un contexto de WebGL cuesta cientos de milisegundos en un teléfono lento: se mira una
+// sola vez, con el navegador libre, y no durante la hidratación.
+let hayGpu = false
+let pedido = false
+const oyentes = new Set<() => void>()
 
-/** Si el vidrio se dibuja acá. En el servidor no se sabe: sale la superficie en CSS. */
+function suscribir(oyente: () => void) {
+  oyentes.add(oyente)
+  if (!pedido) {
+    pedido = true
+    const cuandoPueda = window.requestIdleCallback ?? setTimeout
+    cuandoPueda(() => {
+      hayGpu = detectar()
+      if (hayGpu) for (const o of oyentes) o()
+    })
+  }
+  return () => {
+    oyentes.delete(oyente)
+  }
+}
+
+/** Si el vidrio se dibuja acá. Hasta saberlo, y en el servidor, sale la superficie en CSS. */
 export function useVidrio() {
-  return useSyncExternalStore(sinCambios, detectar, () => false)
+  return useSyncExternalStore(
+    suscribir,
+    () => hayGpu,
+    () => false
+  )
 }
 
 /** `GlassCard`, o la misma superficie translúcida en CSS. Traé las esquinas en `className`. */
@@ -55,9 +91,19 @@ export function Tarjeta({
   live,
   optics,
   ...props
-}: ComponentProps<typeof GlassCard>) {
-  if (useVidrio())
-    return (
+}: ComponentProps<typeof GlassCardType>) {
+  const css = (
+    <div
+      className={cn(
+        "border border-white/60 bg-bg/70 shadow-lg backdrop-blur-sm dark:border-white/15",
+        className
+      )}
+      {...props}
+    />
+  )
+  if (!useVidrio()) return css
+  return (
+    <Suspense fallback={css}>
       <GlassCard
         className={className}
         material={material}
@@ -67,15 +113,7 @@ export function Tarjeta({
         optics={optics}
         {...props}
       />
-    )
-  return (
-    <div
-      className={cn(
-        "border border-white/60 bg-bg/70 shadow-lg backdrop-blur-sm dark:border-white/15",
-        className
-      )}
-      {...props}
-    />
+    </Suspense>
   )
 }
 
@@ -88,8 +126,16 @@ const TAMANOS: Record<GlassButtonSize, string> = {
 
 /** `GlassButton`, o un botón de UI SDK con la misma forma. */
 export function BotonDeVidrio(props: Omit<GlassButtonProps, "asChild">) {
-  const vidrio = useVidrio()
-  if (vidrio) return <GlassButton {...props} />
+  const css = <BotonCss {...props} />
+  if (!useVidrio()) return css
+  return (
+    <Suspense fallback={css}>
+      <GlassButton {...props} />
+    </Suspense>
+  )
+}
+
+function BotonCss(props: Omit<GlassButtonProps, "asChild">) {
   const {
     children,
     material = "clear",
@@ -119,9 +165,4 @@ export function BotonDeVidrio(props: Omit<GlassButtonProps, "asChild">) {
       {iconPosition === "end" && icon}
     </Button>
   )
-}
-
-/** `GlassLens` solo donde se dibuja. Sin ella queda el indicador de las pestañas. */
-export function Lente(props: ComponentProps<typeof GlassLens>) {
-  return <GlassLens {...props} disabled={!useVidrio() || props.disabled} />
 }

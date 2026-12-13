@@ -1,15 +1,8 @@
 "use client"
 
-import { Chat } from "@ai-sdk/react"
-import { registerTools } from "@ui-sdk/react/agent"
-import { DefaultChatTransport, type UIMessage } from "ai"
-import { createContext, use, useEffect, useState } from "react"
-
-import { APERTURA } from "@/entrevista/entrevista"
-import { agente } from "./agente"
+import { createContext, use, useEffect } from "react"
 
 type Demo = {
-  chat: Chat<UIMessage>
   modeloVoz: string
   voz: string
 }
@@ -22,18 +15,6 @@ export function useDemo() {
   return demo
 }
 
-const crearChat = () =>
-  new Chat<UIMessage>({
-    transport: new DefaultChatTransport({ api: "/api/chat" }),
-    messages: [
-      {
-        id: "apertura",
-        role: "assistant",
-        parts: [{ type: "text", text: APERTURA }],
-      },
-    ],
-  })
-
 export function ProveedorDemo({
   children,
   modeloVoz,
@@ -43,9 +24,22 @@ export function ProveedorDemo({
   modeloVoz: string
   voz: string
 }) {
-  const [chat] = useState(crearChat)
+  // El agente pesa unos 90 KB que el primer pintado no usa: baja después de hidratar.
+  useEffect(() => {
+    let quitar: (() => void) | undefined
+    let montado = true
+    void import("@ui-sdk/react/agent").then(
+      ({ createAgent, registerTools }) => {
+        if (!montado) return
+        const agente = createAgent({ allow: (paso) => !paso.confirm })
+        quitar = registerTools(agente, { allow: () => true })
+      }
+    )
+    return () => {
+      montado = false
+      quitar?.()
+    }
+  }, [])
 
-  useEffect(() => registerTools(agente, { allow: () => true }), [])
-
-  return <Contexto value={{ chat, modeloVoz, voz }}>{children}</Contexto>
+  return <Contexto value={{ modeloVoz, voz }}>{children}</Contexto>
 }

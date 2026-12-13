@@ -30,16 +30,17 @@ const ETIQUETAS: Record<Fase, string> = {
 
 const MUESTRAS_POR_SEGUNDO = 24_000
 
-export type Llamada = ReturnType<typeof useLlamada>
+type Llamada = ReturnType<typeof useLlamada>
 
-export function useLlamada({ onTerminar }: { onTerminar: () => void }) {
+function useLlamada({ onTerminar }: { onTerminar: () => void }) {
   const { modeloVoz, voz } = useDemo()
   const [fase, setFase] = useState<Fase>("conectando")
   const [silenciado, setSilenciado] = useState(false)
   const [inicio, setInicio] = useState<number>()
-  const [ronda, setRonda] = useState(0)
   const [falla, setFalla] = useState<string>()
   const microfono = useRef<MediaStream | null>(null)
+  // connect() reports a failed setup through onError and resolves anyway.
+  const conError = useRef(false)
 
   const enLlamada = inicio !== undefined
 
@@ -55,9 +56,7 @@ export function useLlamada({ onTerminar }: { onTerminar: () => void }) {
       inputAudioTranscription: {},
       outputAudioTranscription: {},
     }),
-    // A new round gets a fresh config, so the next call starts a new session.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [voz, ronda]
+    [voz]
   )
 
   const rt = useRealtime({
@@ -72,6 +71,7 @@ export function useLlamada({ onTerminar }: { onTerminar: () => void }) {
       else if (evento.type === "response-done") setFase("escuchando")
     },
     onError: (error) => {
+      conError.current = true
       console.error(error)
       setFalla(
         rt.status === "connected"
@@ -93,6 +93,7 @@ export function useLlamada({ onTerminar }: { onTerminar: () => void }) {
   async function iniciar() {
     if (enLlamada) return
     setFalla(undefined)
+    conError.current = false
     setFase("conectando")
     setInicio(Date.now())
     try {
@@ -105,6 +106,7 @@ export function useLlamada({ onTerminar }: { onTerminar: () => void }) {
       })
       microfono.current = stream
       await rt.connect()
+      if (conError.current) return
       rt.startAudioCapture(stream)
       // The interviewer speaks first: greeting and question 1.
       rt.requestResponse()
@@ -128,7 +130,6 @@ export function useLlamada({ onTerminar }: { onTerminar: () => void }) {
     microfono.current = null
     setSilenciado(false)
     setInicio(undefined)
-    setRonda((r) => r + 1)
     if (volver) onTerminar()
   }
 
@@ -206,12 +207,14 @@ function Control({
   )
 }
 
-export function PantallaLlamada({
+function PantallaLlamada({
   llamada,
   onChat,
+  onLlamar,
 }: {
   llamada: Llamada
   onChat: () => void
+  onLlamar: () => void
 }) {
   const { voz } = useDemo()
   const [desde] = useState(() => Date.now())
@@ -222,7 +225,6 @@ export function PantallaLlamada({
     silenciado,
     momento,
     mensajes,
-    iniciar,
     cortar,
     silenciar,
   } = llamada
@@ -335,7 +337,7 @@ export function PantallaLlamada({
                 size="xl"
                 material="tinted"
                 aria-label="Call again"
-                onClick={() => void iniciar()}
+                onClick={onLlamar}
                 className="w-16 bg-llamar !px-0 text-white"
               >
                 <Phone weight="fill" className="!size-7" />
@@ -345,5 +347,38 @@ export function PantallaLlamada({
         )}
       </div>
     </div>
+  )
+}
+
+/**
+ * One call: it dials on mount and keeps the session while the chat is in front.
+ * Telefono loads this module on the first call, so the realtime SDK stays out of the page load.
+ */
+export function Llamada({
+  onChat,
+  onLlamar,
+  onTerminar,
+  onEnLlamada,
+}: {
+  onChat: () => void
+  onLlamar: () => void
+  onTerminar: () => void
+  onEnLlamada: (enLlamada: boolean) => void
+}) {
+  const llamada = useLlamada({ onTerminar })
+  const marco = useRef(false)
+  useEffect(() => {
+    if (marco.current) return
+    marco.current = true
+    void llamada.iniciar()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(
+    () => onEnLlamada(llamada.enLlamada),
+    [llamada.enLlamada, onEnLlamada]
+  )
+
+  return (
+    <PantallaLlamada llamada={llamada} onChat={onChat} onLlamar={onLlamar} />
   )
 }

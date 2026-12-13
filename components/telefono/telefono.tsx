@@ -1,23 +1,31 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import { useEffect, useState } from "react"
 
 import { cn } from "@/lib/cn"
 
 import { ChatDelCelular } from "./chat"
-import { PantallaLlamada, useLlamada } from "./llamada"
+
+const Llamada = dynamic(() => import("./llamada").then((m) => m.Llamada), {
+  ssr: false,
+  loading: () => (
+    <p
+      role="status"
+      className="flex h-full items-center justify-center text-sm font-medium text-ink-2"
+    >
+      Connecting…
+    </p>
+  ),
+})
 
 function BarraDeEstado() {
   const [hora, setHora] = useState<string>()
   useEffect(() => {
-    const poner = () =>
-      setHora(
-        new Intl.DateTimeFormat("en-US", {
-          hour: "numeric",
-          minute: "2-digit",
-          hourCycle: "h23",
-        }).format(new Date())
-      )
+    const poner = () => {
+      const d = new Date()
+      setHora(`${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`)
+    }
     poner()
     const id = setInterval(poner, 15_000)
     return () => clearInterval(id)
@@ -38,7 +46,15 @@ export function Telefono() {
   const [modo, setModo] = useState<"chat" | "llamada">("chat")
   // The chat fades in when coming back from the call; on load it is already there.
   const [volvio, setVolvio] = useState(false)
-  const llamada = useLlamada({ onTerminar: () => setModo("chat") })
+  // Each call is a new mount (key), so it dials once with a fresh session.
+  const [llamadas, setLlamadas] = useState(0)
+  const [enLlamada, setEnLlamada] = useState(false)
+
+  function llamar() {
+    setModo("llamada")
+    setVolvio(true)
+    setLlamadas((n) => n + 1)
+  }
 
   return (
     <div
@@ -55,19 +71,23 @@ export function Telefono() {
           )}
         >
           <ChatDelCelular
-            enLlamada={llamada.enLlamada}
-            onLlamar={() => {
-              setModo("llamada")
-              setVolvio(true)
-              void llamada.iniciar()
-            }}
+            enLlamada={enLlamada}
+            onLlamar={llamar}
             onVolverALlamada={() => setModo("llamada")}
           />
         </div>
-        {/* The call lives in useLlamada: its screen mounts only while visible. */}
-        {modo === "llamada" && (
-          <div className="h-full motion-safe:animate-[aparecer_250ms_ease-out]">
-            <PantallaLlamada llamada={llamada} onChat={() => setModo("chat")} />
+        {llamadas > 0 && (
+          <div
+            hidden={modo !== "llamada"}
+            className="h-full motion-safe:animate-[aparecer_250ms_ease-out]"
+          >
+            <Llamada
+              key={llamadas}
+              onChat={() => setModo("chat")}
+              onLlamar={llamar}
+              onTerminar={() => setModo("chat")}
+              onEnLlamada={setEnLlamada}
+            />
           </div>
         )}
       </div>
