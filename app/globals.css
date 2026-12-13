@@ -1,0 +1,197 @@
+@layer ui-sdk;
+
+@import "tailwindcss" source(none);
+@source "../app";
+@source "../components";
+@import "@ui-sdk/core/web.css" layer(components);
+
+/* The app's theme is the `dark` class that ClaseOscura keeps on <html>, not the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  --color-bg: var(--ui-background);
+  --color-page: var(--pagina);
+  --color-subtle: var(--ui-muted);
+  --color-ink: var(--ui-foreground);
+  --color-ink-2: var(--ui-muted-foreground);
+  --color-line: var(--ui-border);
+  --color-line-strong: var(--ui-input);
+  --color-green: var(--verde);
+  --color-red: var(--ui-destructive);
+  /* Los colores de los botones de llamada del iPhone. */
+  --color-llamar: #34c759;
+  --color-colgar: #ff3b30;
+
+  /* Escala de texto: Tailwind (xs 12, sm 14, lg 18) más estos pasos. */
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.25rem;
+  --text-cuerpo: 0.9375rem;
+  --text-cuerpo--line-height: 1.375rem;
+  --text-destacado: 1.0625rem;
+  --text-destacado--line-height: 1.5rem;
+
+  /* Radios propios: burbujas de mensajes y el marco del celular. */
+  --radius-burbuja: 1.25rem;
+  --radius-telefono: 3.5rem;
+  --radius-pantalla: 2.8125rem;
+}
+
+:root {
+  --ui-font-sans: var(--font-geist-sans);
+  --ui-font-mono: var(--font-geist-mono);
+  --ui-font-size: 0.875rem;
+  --ui-radius: 0.375rem;
+  --ui-background: light-dark(oklch(1 0 0), oklch(0.145 0 0));
+  --ui-foreground: light-dark(oklch(0.205 0 0), oklch(0.94 0 0));
+  --ui-muted: light-dark(oklch(0.97 0 0), oklch(0.215 0 0));
+  --ui-muted-foreground: light-dark(oklch(0.48 0 0), oklch(0.72 0 0));
+  --ui-border: light-dark(oklch(0.922 0 0), oklch(0.26 0 0));
+  --ui-ring: light-dark(
+    oklch(0.62 0.19 256 / 0.25),
+    oklch(0.65 0.19 256 / 0.35)
+  );
+  --ui-ring-border: light-dark(oklch(0.55 0.22 256), oklch(0.65 0.19 256));
+  --pagina: light-dark(oklch(0.985 0 0), oklch(0 0 0));
+  /* En claro, lo bastante oscuros para texto sobre su propio tinte (4,5:1, WCAG AA). */
+  --verde: light-dark(oklch(0.5 0.13 150), oklch(0.72 0.17 150));
+}
+
+:root,
+[data-color-scheme="system"] {
+  color-scheme: light;
+
+  /* One scheme at a time: Liquid Glass reads the computed color-scheme to pick its tint. */
+  @media (prefers-color-scheme: dark) {
+    color-scheme: dark;
+  }
+}
+
+[data-color-scheme="light"] {
+  color-scheme: light;
+}
+
+[data-color-scheme="dark"] {
+  color-scheme: dark;
+}
+
+[data-region="telefono"] {
+  --ui-radius: 999px;
+  --ui-spacing: 0.3125rem;
+  --ui-font-size: 0.9375rem;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes punto {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-line;
+  }
+  html,
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+  }
+}
+
+@layer components {
+  /*
+   * Liquid Glass UI draws these controls itself and only takes behaviour from UI SDK.
+   * UI SDK's default look (web.css) must not paint them: it put a dark track
+   * behind the switches and a border around the segmented controls.
+   */
+  :is(
+    [data-slot="button"][data-glass-host],
+    [data-slot="segmented-control"][data-glass-host],
+    [data-glass-host] > [data-slot="segmented-control-item"],
+    [data-slot="switch"]:has(> canvas)
+  ) {
+    /* web.css sits in the nested ui-sdk layer, so this wins; Liquid Glass's utilities win over this. */
+    width: auto;
+    height: auto;
+    gap: normal;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+  }
+
+  :is(
+    [data-slot="button"],
+    [data-slot="toggle"],
+    [data-slot="toolbar-button"]
+  )[data-variant="ghost"] {
+    border-color: transparent;
+    background: transparent;
+
+    &:hover:not([data-disabled]) {
+      background: var(--ui-muted);
+    }
+  }
+
+  /* Glass buttons swell and press on their own (Liquid Glass's engine). */
+  :is([data-slot="button"], [data-slot="toolbar-button"]):not(
+    [data-glass-host]
+  ) {
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      scale 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    &:active:not([data-disabled]) {
+      scale: 0.96;
+    }
+  }
+
+  /* A field that lies on a GlassCard: the card is its surface. */
+  [data-slot="input"][data-variant="en-vidrio"] {
+    height: 2.5rem;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: 1rem;
+
+    &:focus-visible {
+      outline: 2px solid var(--ui-ring-border);
+      outline-offset: 0;
+      box-shadow: none;
+    }
+  }
+
+  [data-slot="scroll-area"][data-variant="flush"] {
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+
+    & [data-slot="scroll-area-content"] {
+      padding: 0;
+    }
+  }
+}
