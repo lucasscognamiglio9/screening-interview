@@ -24,6 +24,7 @@ export async function POST(request: Request) {
     instructions: instrucciones("chat"),
     messages: await convertToModelMessages(mensajes),
     maxOutputTokens: 400,
+    reasoning: "minimal",
   })
 
   return resultado.toUIMessageStreamResponse()
