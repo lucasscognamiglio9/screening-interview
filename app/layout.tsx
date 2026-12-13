@@ -17,7 +17,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: URL_DEL_SITIO,
-  title: SITIO.nombre,
+  title: { default: SITIO.nombre, template: `%s · ${SITIO.nombre}` },
   description: SITIO.descripcion,
   alternates: {
     canonical: "/",
