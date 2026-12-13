@@ -77,8 +77,6 @@ function useLlamada({
       else if (evento.type === "response-done") setFase("escuchando")
     },
     onError: (error) => {
-      // Closing races the socket shutdown; errors after hanging up change nothing.
-      if (terminada.current) return
       console.error(error)
       falla.current =
         rt.status === "connected" ? "The call dropped." : NO_CONECTA
