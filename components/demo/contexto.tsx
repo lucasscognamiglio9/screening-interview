@@ -5,6 +5,8 @@ import { createContext, use, useEffect } from "react"
 type Demo = {
   modeloVoz: string
   voz: string
+  /** The interviewer's opening line, picked on the server for each visit. */
+  saludo: string
 }
 
 const Contexto = createContext<Demo | null>(null)
@@ -17,13 +19,8 @@ export function useDemo() {
 
 export function ProveedorDemo({
   children,
-  modeloVoz,
-  voz,
-}: {
-  children: React.ReactNode
-  modeloVoz: string
-  voz: string
-}) {
+  ...demo
+}: Demo & { children: React.ReactNode }) {
   // El agente pesa unos 90 KB y solo sirve si el navegador expone WebMCP: baja después
   // de hidratar y solo ahí. ui-sdk registra en document.modelContext; el borrador del
   // estándar lo pone en navigator, así que se toma el que exista.
@@ -46,5 +43,5 @@ export function ProveedorDemo({
     }
   }, [])
 
-  return <Contexto value={{ modeloVoz, voz }}>{children}</Contexto>
+  return <Contexto value={demo}>{children}</Contexto>
 }

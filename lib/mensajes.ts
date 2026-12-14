@@ -1,18 +1,18 @@
 import type { ChatStatus, UIMessage } from "ai"
 
-import { elegirSaludo } from "@/entrevista/entrevista"
-
 export const textoDe = (m: UIMessage) =>
   m.parts
     .map((p) => (p.type === "text" ? p.text : ""))
     .join("")
     .trim()
 
-/** The interviewer's first message, a different greeting on each visit. */
-export const saludoNuevo = (): UIMessage => ({
-  id: "saludo",
+export const ID_DEL_SALUDO = "saludo"
+
+/** The interviewer's first message, already on screen when the page loads. */
+export const mensajeDeSaludo = (texto: string): UIMessage => ({
+  id: ID_DEL_SALUDO,
   role: "assistant",
-  parts: [{ type: "text", text: elegirSaludo() }],
+  parts: [{ type: "text", text: texto }],
 })
 
 /** What the conversation shows, whether the chat SDK has loaded or not. */

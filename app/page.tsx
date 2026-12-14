@@ -1,5 +1,8 @@
+import { connection } from "next/server"
+
 import { Demo } from "@/components/demo/demo"
 import { EnlacesDelSitio } from "@/components/pagina"
+import { elegirSaludo } from "@/entrevista/entrevista"
 import { MODELOS } from "@/lib/modelos"
 import { PAGINAS } from "@/lib/paginas"
 import { SITIO, URL_DEL_SITIO } from "@/lib/sitio"
@@ -17,9 +20,15 @@ const DATOS_ESTRUCTURADOS = {
   provider: { "@type": "Organization", name: "Acme" },
 }
 
-export default function Page() {
+export default async function Page() {
+  // A different greeting on each visit, in the HTML so it paints before any script runs.
+  await connection()
   return (
-    <Demo modeloVoz={MODELOS.voz} voz={MODELOS.vozNombre}>
+    <Demo
+      modeloVoz={MODELOS.voz}
+      voz={MODELOS.vozNombre}
+      saludo={elegirSaludo()}
+    >
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

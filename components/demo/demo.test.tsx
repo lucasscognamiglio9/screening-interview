@@ -8,25 +8,24 @@ import { Demo } from "./demo"
 
 const agente = createAgent()
 
-test("the interviewer types first, then sends one of the greetings", async () => {
-  render(<Demo modeloVoz="spacexai/grok-voice-3.0" voz="carina" />)
+const saludo = ENTREVISTA.saludos[1]
+
+test("the greeting is on screen from the first render, before the first question", () => {
+  render(
+    <Demo modeloVoz="spacexai/grok-voice-3.0" voz="carina" saludo={saludo} />
+  )
   expect(
     screen.getByRole("heading", { level: 1, name: ENTREVISTA.nombre })
   ).toBeTruthy()
-  expect(screen.getByLabelText("Typing")).toBeTruthy()
-  expect(screen.queryByText(ENTREVISTA.preguntas[0])).toBeNull()
-
-  const saludo = await screen.findByText(
-    (texto) => (ENTREVISTA.saludos as readonly string[]).includes(texto),
-    undefined,
-    { timeout: 3000 }
-  )
-  expect(saludo).toBeTruthy()
+  expect(screen.getByText(saludo)).toBeTruthy()
   expect(screen.queryByLabelText("Typing")).toBeNull()
+  expect(screen.queryByText(ENTREVISTA.preguntas[0])).toBeNull()
 })
 
 test("an agent finds and uses the phone controls", async () => {
-  render(<Demo modeloVoz="spacexai/grok-voice-3.0" voz="carina" />)
+  render(
+    <Demo modeloVoz="spacexai/grok-voice-3.0" voz="carina" saludo={saludo} />
+  )
 
   const componentes = agente
     .snapshot()

@@ -9,6 +9,7 @@ export function Demo({
 }: {
   modeloVoz: string
   voz: string
+  saludo: string
   children?: React.ReactNode
 }) {
   return (
