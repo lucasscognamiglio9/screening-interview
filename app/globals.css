@@ -3,7 +3,7 @@
 @import "tailwindcss" source(none);
 @source "../app";
 @source "../components";
-@import "@ui-sdk/core/web.css" layer(components);
+@import "./ui-sdk.css" layer(components);
 
 /* The app's theme is the `dark` class that ClaseOscura keeps on <html>, not the OS setting. */
 @custom-variant dark (&:where(.dark, .dark *));

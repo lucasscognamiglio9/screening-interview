@@ -1,5 +1,6 @@
 import { withCn } from "cn/next"
 import type { NextConfig } from "next"
+import { podarCssUiSdk } from "./lib/css-ui-sdk"
 
 const nextConfig: NextConfig = {
   devIndicators: false,
@@ -23,6 +24,11 @@ const nextConfig: NextConfig = {
     return [{ source: "/index.md", destination: "/llms.txt" }]
   },
 }
+
+podarCssUiSdk({
+  fuentes: ["app/**/*.tsx", "components/**/*.tsx"],
+  salida: "app/ui-sdk.css",
+})
 
 // Compiles the class-merge tables for the classes this project uses, so the browser
 // downloads a few KB of tables instead of the compiler.
