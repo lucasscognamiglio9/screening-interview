@@ -23,7 +23,7 @@ export const ENTREVISTA = {
     "Tell me about something you built that broke after people started using it. What happened, and what did you change?",
   ],
   cierre:
-    "That's all five. Thank you for your time, I enjoyed hearing about your work. the hiring manager will be in touch soon.",
+    "That's all five. Thank you for your time, I enjoyed hearing about your work. The hiring manager will be in touch soon.",
 } as const
 
 /** The first thing the candidate sees or hears. */

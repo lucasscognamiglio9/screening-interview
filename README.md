@@ -1,6 +1,6 @@
 # Screening interview
 
-A five-question screening interview for Acme, on a single phone screen. The interviewer greets the candidate, asks the questions one at a time, and closes by saying the hiring manager will be in touch. The candidate answers by chat or by a voice call with the same interviewer.
+A five-question screening interview for a company, on a single phone screen. The interviewer greets the candidate, asks the questions one at a time, and closes by saying the hiring manager will be in touch. The candidate answers by chat or by a voice call with the same interviewer.
 
 ## Run
 

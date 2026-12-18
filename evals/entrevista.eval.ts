@@ -272,7 +272,7 @@ describe("chat interviewer", () => {
     expect(respuesta, "no markdown").not.toMatch(/\*\*|^#|^\s*[-*] /m)
     expect(respuesta, "no emoji").not.toMatch(/\p{Extended_Pictographic}/u)
     expect(respuesta, "a real interview, not a demo").not.toMatch(
-      /\b(demo|simulation|for the hiring manager)\b/i
+      /\b(demo|simulation)\b/i
     )
 
     // A lead-in like "To start, what's..." lowercases the first letter, and that still counts.

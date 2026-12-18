@@ -19,7 +19,7 @@ export const PAGINAS = {
         titulo: "What it is",
         parrafos: [
           `${SITIO.descripcion} It replaces the first screening call: the same ${ENTREVISTA.preguntas.length} questions for every candidate, asked in the same order, at whatever time suits the candidate.`,
-          `The interview runs on behalf of ${ENTREVISTA.responsable} at Acme. The questions cover what the candidate has built with AI models, how they scope a vague request, which tools they actually use, how they work with non-technical people and what they learned when something broke.`,
+          `The interview runs on behalf of ${ENTREVISTA.responsable} at ${ENTREVISTA.empresa}. The questions cover what the candidate has built with AI models, how they scope a vague request, which tools they actually use, how they work with non-technical people and what they learned when something broke.`,
         ],
       },
       {
